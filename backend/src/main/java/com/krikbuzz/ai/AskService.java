@@ -40,6 +40,41 @@ public class AskService {
         INTENTS.put("score", List.of("current score", "match score", "team score", "what is the score", "how many runs", "total runs"));
         INTENTS.put("target", List.of("target", "runs needed", "runs to win", "chase"));
     }
+
+    private static final Set<String> DIRECT_QUESTIONS = Set.of(
+        "who is the top scorer",
+        "who is the top scorer this innings",
+        "who is the highest scorer",
+        "who has scored the most runs",
+        "who has the most runs",
+        "top scorer",
+        "what is the current score",
+        "what is the score",
+        "current score",
+        "what is the run rate",
+        "what is the current run rate",
+        "how many wickets have fallen",
+        "who is batting",
+        "who is bowling",
+        "who is the current bowler",
+        "how many fours",
+        "how many sixes",
+        "how many boundaries",
+        "what is the target",
+        "how many runs are needed",
+        "what is the current partnership",
+        "how many runs in the last over"
+    );
+
+    private static boolean isDirectQuestion(String question) {
+        String normalized = question.strip()
+            .replaceAll("[?!.]+$", "")
+            .strip()
+            .replaceAll("\\s+", " ");
+
+        return DIRECT_QUESTIONS.contains(normalized);
+    }
+
     private final StatsService stats;
     private final LlmClient llm;
 
@@ -84,7 +119,10 @@ public class AskService {
                     "FACTS:\n" + facts + "\nQUESTION:\n" + question,
                     6).trim();
 
-                if (out.equals("NONE")) return UNAVAILABLE;
+                if (out.equals("NONE"))
+                    return isDirectQuestion(q)
+                        ? String.join(" ", relevant)
+                        : UNAVAILABLE;
 
                 String selected = selectFacts(out, relevant);
                 if (selected != null) return selected;

@@ -109,6 +109,21 @@ class AskServiceTest {
             .thenReturn("NONE");
 
         assertEquals(AskService.UNAVAILABLE,
+            ask.ask("demo", "Who was the top scorer in the 2011 World Cup?"));
+    }
+
+    @Test
+    void aiFalseRefusalDoesNotHideKnownStatistics() throws Exception {
+        when(llm.available()).thenReturn(true);
+
+        when(llm.complete(anyString(), anyString(), anyInt()))
+            .thenReturn("NONE");
+
+        assertEquals("Kohli scored 20 runs.",
+            ask.ask("demo", "Who is the top scorer?"));
+
+        assertEquals("India are 42/1.",
             ask.ask("demo", "What is the current score?"));
     }
+
 }
