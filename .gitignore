@@ -18,3 +18,6 @@ target/
 
 # Include Flyway database migrations
 !backend/src/main/resources/db/migration/*.sql
+
+.railway/
+.vercel/

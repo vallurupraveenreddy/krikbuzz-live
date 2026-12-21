@@ -75,3 +75,9 @@ Extras: `/state`, `/stats`, `/summaries`, `/predictions/mine`, `/api/users/me`, 
 
 ## AI usage log
 Generated with Claude (Anthropic) from the project brief; architecture, code and tests reviewed by the author. Fill in your own edits here.
+
+## Hosted Demo
+
+- Live application: https://krikbuzz-live-zeta.vercel.app/
+- Backend API: https://krikbuzz-live-production-c2771766.up.railway.app/
+- Submission details: [SUBMISSION.md](SUBMISSION.md)
