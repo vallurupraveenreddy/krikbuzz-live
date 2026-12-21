@@ -1,0 +1,9 @@
+# Local MySQL + Redis only. Run backend and frontend normally.
+services:
+  mysql:
+    image: mysql:8.0
+    environment: { MYSQL_ROOT_PASSWORD: root, MYSQL_DATABASE: krikbuzz }
+    ports: ["127.0.0.1:3307:3306"]
+  redis:
+    image: redis:7
+    ports: ["127.0.0.1:6379:6379"]

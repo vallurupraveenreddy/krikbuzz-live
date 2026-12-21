@@ -1,0 +1,20 @@
+node_modules/
+dist/
+target/
+.env
+.env.*
+!.env.example
+*.log
+*.backup
+*.bak
+.DS_Store
+.idea/
+.vscode/
+*.pem
+*.key
+*.p12
+*.jks
+*.sql
+
+# Include Flyway database migrations
+!backend/src/main/resources/db/migration/*.sql

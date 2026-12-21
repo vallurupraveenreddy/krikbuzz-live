@@ -1,0 +1,13 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:krik;MODE=MySQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+    driver-class-name: org.h2.Driver
+app:
+  jwt-secret: test-only-secret-not-for-production-123456789
+  redis-enabled: false
+  admin-email: admin@test.com
+  admin-password: AdminPass123
+  simulator:
+    enabled: false
