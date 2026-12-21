@@ -1,6 +1,10 @@
+const BASE_A = process.env.BASE_A || 'http://localhost:8080';
+const BASE_B = process.env.BASE_B || (process.env.BASE_A ? BASE_A : 'http://localhost:8081');
+const wsBase = port => (port === 8080 ? BASE_A : BASE_B).replace(/^http/, 'ws');
+
 const N = 50;
 const DURATION = 60000;
-const matches = await fetch('http://localhost:8080/api/matches').then(r => r.json());
+const matches = await fetch(`${BASE_A}/api/matches`).then(r => r.json());
 const list = Array.isArray(matches) ? matches : matches.matches;
 const start = list.find(m => m.id === 'demo').lastSeq;
 
@@ -15,7 +19,7 @@ const clients = Array.from({length: N}, (_, id) => ({
 for (const c of clients) {
     const port = c.id % 2 === 0 ? 8080 : 8081;
     c.ws = new WebSocket(
-        `ws://localhost:${port}/ws?matchId=demo&since=${start}`
+        `${wsBase(port)}/ws?matchId=demo&since=${start}`
     );
 
     c.ws.onopen = () => opened++;
@@ -47,7 +51,7 @@ for (const c of clients) {
     };
 }
 
-console.log('Testing 50 clients across ports 8080 and 8081...');
+console.log('Testing 50 clients against configured backend URLs...');
 console.log('Starting sequence:', start);
 
 setTimeout(() => {

@@ -1,3 +1,7 @@
+const BASE_A = process.env.BASE_A || 'http://localhost:8080';
+const BASE_B = process.env.BASE_B || (process.env.BASE_A ? BASE_A : 'http://localhost:8081');
+const wsBase = port => (port === 8080 ? BASE_A : BASE_B).replace(/^http/, 'ws');
+
 const N = 50;
 const clients = [];
 let duplicates = 0, gaps = 0, errors = 0;
@@ -5,7 +9,7 @@ let connections = 0, replayed = 0;
 
 async function latest() {
     const data = await fetch(
-        'http://localhost:8080/api/matches'
+        `${BASE_A}/api/matches`
     ).then(r => r.json());
     return data.find(m => m.id === 'demo').lastSeq;
 }
@@ -15,7 +19,7 @@ const start = await latest();
 function connect(c) {
     const port = c.port;
     c.ws = new WebSocket(
-        `ws://localhost:${port}/ws?matchId=demo&since=${c.last}`
+        `${wsBase(port)}/ws?matchId=demo&since=${c.last}`
     );
 
     c.ws.onopen = () => connections++;
@@ -64,7 +68,7 @@ setTimeout(() => {
 
 setTimeout(async () => {
     const end = await latest();
-    console.log('Reconnecting 25 clients to port 8080...');
+    console.log('Reconnecting 25 clients to primary backend...');
     clients.filter(c => c.id % 2).forEach(c => {
         c.reconnect = true;
         c.replayUntil = end;
