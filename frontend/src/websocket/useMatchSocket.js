@@ -24,9 +24,27 @@ export function useMatchSocket(matchId = 'demo') {
     setBalls((cur) => mergeBalls(cur, incoming))
   }, [])
 
-  const resync = useCallback(async () => {
-    try { addBalls((await api.get(`/api/matches/${matchId}/balls`, { params: { since: lastSeq.current } })).data.balls) }
-    catch { /* next reconnect will retry */ }
+  const syncing = useRef(false)
+  const recoveryTarget = useRef(0)
+
+  const resync = useCallback(async (targetSeq) => {
+    recoveryTarget.current = Math.max(recoveryTarget.current, targetSeq)
+    if (syncing.current) return
+    syncing.current = true
+
+    try {
+      while (!closed.current && lastSeq.current < recoveryTarget.current) {
+        const before = lastSeq.current
+        const { data } = await api.get(`/api/matches/${matchId}/balls`, {
+          params: { since: before, limit: 500 }
+        })
+
+        if (closed.current || !data.balls.length) break
+        addBalls(data.balls)
+        if (lastSeq.current <= before) break
+      }
+    } catch { /* next incoming ball or reconnect retries recovery */ }
+    finally { syncing.current = false }
   }, [matchId, addBalls])
 
   const connect = useCallback(() => {
@@ -38,7 +56,7 @@ export function useMatchSocket(matchId = 'demo') {
     sock.onmessage = (m) => {
       let ev; try { ev = JSON.parse(m.data) } catch { return }
       if (ev.type === 'ball') {
-        if (hasGap(lastSeq.current, ev.seq)) resync()
+        if (hasGap(lastSeq.current, ev.seq)) resync(ev.seq)
         else addBalls([ev])
       } else if (ev.type === 'commentary') {
         setBalls((cur) => cur.map((b) => (b.seq === ev.seq ? { ...b, commentary: ev.commentary } : b)))
@@ -61,7 +79,7 @@ export function useMatchSocket(matchId = 'demo') {
       try {   // start from the recent past, not from the beginning of an endless match
         const { data } = await api.get(`/api/matches/${matchId}/state`)
         const from = Math.max(0, data.lastSeq - 40)
-        const res = await api.get(`/api/matches/${matchId}/balls`, { params: { since: from } })
+        const res = await api.get(`/api/matches/${matchId}/balls`, { params: { since: from, limit: 500 } })
         lastSeq.current = from
         addBalls(res.data.balls)
         const h = await api.get(`/api/matches/${matchId}/chat`)

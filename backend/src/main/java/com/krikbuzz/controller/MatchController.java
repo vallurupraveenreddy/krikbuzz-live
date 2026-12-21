@@ -25,8 +25,13 @@ public class MatchController {
     @GetMapping public List<MatchSummary> list() { return stats.listMatches(); }
 
     @GetMapping("/{id}/balls")
-    public Map<String, Object> balls(@PathVariable String id, @RequestParam(defaultValue = "0") long since) {
-        return Map.of("balls", balls.since(id, since, 1000));
+    public Map<String, Object> balls(
+            @PathVariable String id,
+            @RequestParam(defaultValue = "0") long since,
+            @RequestParam(required = false) Integer limit) {
+        return Map.of("balls", limit == null
+                ? balls.allSince(id, since)
+                : balls.since(id, since, Math.max(1, Math.min(1000, limit))));
     }
 
     @GetMapping("/{id}/state") public MatchState state(@PathVariable String id) { return stats.state(id); }

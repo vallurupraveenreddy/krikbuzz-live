@@ -15,7 +15,7 @@ public final class Dtos {
     public record UserDto(Long id, String name, String email, String role) { }
     public record AuthResponse(String token, UserDto user) { }
 
-    public record PredictionRequest(Integer inningsNo, Integer overNo, @NotBlank String bucket) { }
+    public record PredictionRequest(@JsonAlias("innings") Integer inningsNo, @JsonAlias("over") Integer overNo, @NotBlank String bucket) { }
     public record PredictionDto(Long id, int inningsNo, int overNo, String bucket, Integer points, Integer actualRuns) { }
     public record LeaderboardEntry(int rank, Long userId, String name, long points, long correct, long scored, double accuracy) { }
 

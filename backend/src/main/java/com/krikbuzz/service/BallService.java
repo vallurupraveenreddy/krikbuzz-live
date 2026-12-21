@@ -85,6 +85,30 @@ public class BallService {
         }
     }
 
+
+    @Transactional(readOnly = true)
+    public List<BallDto> allSince(String matchId, long since) {
+        long end = matches.findById(matchId)
+                .orElseThrow(() -> new ApiException(
+                        HttpStatus.NOT_FOUND, "Match not found"))
+                .getLastSeq();
+
+        List<BallDto> result = new ArrayList<>();
+        long cursor = since;
+
+        while (cursor < end) {
+            List<BallDto> page = since(matchId, cursor, 500);
+            if (page.isEmpty()) break;
+
+            for (BallDto ball : page) {
+                if (ball.seq() > end) return result;
+                result.add(ball);
+                cursor = ball.seq();
+            }
+        }
+        return result;
+    }
+
     public static BallDto toDto(Ball b, String commentary) {
         return new BallDto("ball", b.getSeq(), b.getMatchId(), b.getInningsNo(), b.getOverNo(), b.getBallNo(),
                 b.getDelta(), b.getTotalRuns(), b.getTotalWickets(), b.isLegal(), b.getExtraType(), b.getRunsBat(),
