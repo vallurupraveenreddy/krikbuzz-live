@@ -129,7 +129,7 @@ public class LlmClient {
     private String completeCloudflare(String system, String user,
             int timeoutSeconds, boolean commentary) throws Exception {
 
-        int maxTokens = commentary ? 8 : 300;
+        int maxTokens = commentary ? 24 : 300;
 
         long estimate = (long) Math.ceil(
             (system.getBytes(java.nio.charset.StandardCharsets.UTF_8).length
@@ -142,7 +142,7 @@ public class LlmClient {
 
         Map<String, Object> body = Map.of(
             "model", cfModel,
-            "temperature", 0.1,
+            "temperature", commentary ? 0.4 : 0.1,
             "max_tokens", maxTokens,
             "messages", List.of(
                 Map.of("role", "system", "content", system),
