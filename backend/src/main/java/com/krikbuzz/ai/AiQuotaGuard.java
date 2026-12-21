@@ -106,4 +106,65 @@ public class AiQuotaGuard {
         } catch (Exception ignored) {
         }
     }
+
+    public record Reservation(String key, long amount, boolean commentary) {}
+
+    public Reservation reserveCloudflare(boolean commentary, long amount) {
+        String key = "ai:cf:usage:" +
+            java.time.LocalDate.now(java.time.ZoneOffset.UTC);
+
+        String lua = """
+            if redis.call('EXISTS', KEYS[2]) == 1 then return 0 end
+            local a = tonumber(redis.call('HGET', KEYS[1], 'all') or '0')
+            local c = tonumber(redis.call('HGET', KEYS[1], 'commentary') or '0')
+            local n = tonumber(ARGV[1])
+            if a + n > 9500000 then return 0 end
+            if ARGV[2] == '1' and c + n > 8000000 then return 0 end
+            redis.call('HINCRBY', KEYS[1], 'all', n)
+            if ARGV[2] == '1' then
+                redis.call('HINCRBY', KEYS[1], 'commentary', n)
+            end
+            redis.call('EXPIRE', KEYS[1], 172800)
+            return 1
+            """;
+
+        try {
+            Long result = redis.execute(
+                new DefaultRedisScript<>(lua, Long.class),
+                List.of(key, "ai:cf:cooldown"),
+                String.valueOf(amount), commentary ? "1" : "0");
+
+            return Long.valueOf(1L).equals(result)
+                ? new Reservation(key, amount, commentary) : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    public void settleCloudflare(Reservation r, double neurons) {
+        if (!Double.isFinite(neurons) || neurons < 0) return;
+        long delta = (long) Math.ceil(neurons * 1000) - r.amount();
+
+        String lua = """
+            redis.call('HINCRBY', KEYS[1], 'all', ARGV[1])
+            if ARGV[2] == '1' then
+                redis.call('HINCRBY', KEYS[1], 'commentary', ARGV[1])
+            end
+            return 1
+            """;
+
+        try {
+            redis.execute(new DefaultRedisScript<>(lua, Long.class),
+                List.of(r.key()), String.valueOf(delta),
+                r.commentary() ? "1" : "0");
+        } catch (Exception ignored) {}
+    }
+
+    public void cloudflareCooldown() {
+        try {
+            redis.opsForValue().set("ai:cf:cooldown", "1",
+                java.time.Duration.ofMinutes(1));
+        } catch (Exception ignored) {}
+    }
+
 }

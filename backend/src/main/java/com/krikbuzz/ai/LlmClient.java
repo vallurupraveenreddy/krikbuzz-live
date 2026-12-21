@@ -25,7 +25,29 @@ public class LlmClient {
         this.provider = provider; this.apiKey = apiKey; this.model = model; this.mapper = mapper; this.quota = quota;
     }
 
-    public boolean available() { return apiKey != null && !apiKey.isBlank(); }
+    
+    @Value("${CF_ACCOUNT_ID:}")
+    private String cfAccount;
+
+    @Value("${CF_API_TOKEN:}")
+    private String cfToken;
+
+    @Value("${CF_MODEL:@cf/ibm-granite/granite-4.0-h-micro}")
+    private String cfModel;
+
+    private boolean cloudflareAvailable() {
+        return cfAccount != null && !cfAccount.isBlank()
+            && cfToken != null && !cfToken.isBlank();
+    }
+
+    private boolean primaryAvailable() {
+        return apiKey != null && !apiKey.isBlank();
+    }
+
+    public boolean available() {
+        return primaryAvailable() || cloudflareAvailable();
+    }
+
 
     public String complete(String system, String user, int timeoutSeconds) throws Exception {
         return complete(system, user, timeoutSeconds, false);
@@ -33,7 +55,31 @@ public class LlmClient {
 
     public String complete(String system, String user, int timeoutSeconds,
                            boolean commentary) throws Exception {
-        if (!available()) throw new IllegalStateException("AI provider not configured");
+
+        boolean preferCf = cloudflareAvailable()
+            && (commentary || !primaryAvailable());
+
+        try {
+            return preferCf
+                ? completeCloudflare(system, user, timeoutSeconds, commentary)
+                : completePrimary(system, user, timeoutSeconds, commentary);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw e;
+        } catch (Exception e) {
+            if (preferCf && primaryAvailable())
+                return completePrimary(system, user, timeoutSeconds, commentary);
+            if (!preferCf && cloudflareAvailable())
+                return completeCloudflare(system, user, timeoutSeconds, commentary);
+            throw e;
+        }
+    }
+
+    private String completePrimary(String system, String user,
+            int timeoutSeconds, boolean commentary) throws Exception {
+        if (!primaryAvailable())
+            throw new IllegalStateException("Primary AI provider not configured");
+
         if (!quota.allow(commentary))
             throw new IllegalStateException("AI quota unavailable");
 
@@ -79,4 +125,57 @@ public class LlmClient {
         if (text.isBlank()) throw new IllegalStateException("Empty AI response");
         return text.trim();
     }
+
+    private String completeCloudflare(String system, String user,
+            int timeoutSeconds, boolean commentary) throws Exception {
+
+        int maxTokens = commentary ? 8 : 300;
+
+        long estimate = (long) Math.ceil(
+            (system.getBytes(java.nio.charset.StandardCharsets.UTF_8).length
+            + user.getBytes(java.nio.charset.StandardCharsets.UTF_8).length
+            + 100) * 1.542 + maxTokens * 10.158);
+
+        var reservation = quota.reserveCloudflare(commentary, estimate);
+        if (reservation == null)
+            throw new IllegalStateException("Cloudflare quota unavailable");
+
+        Map<String, Object> body = Map.of(
+            "model", cfModel,
+            "temperature", 0.1,
+            "max_tokens", maxTokens,
+            "messages", List.of(
+                Map.of("role", "system", "content", system),
+                Map.of("role", "user", "content", user)));
+
+        HttpRequest req = HttpRequest.newBuilder(URI.create(
+            "https://api.cloudflare.com/client/v4/accounts/"
+            + cfAccount + "/ai/v1/chat/completions"))
+            .timeout(Duration.ofSeconds(timeoutSeconds))
+            .header("Content-Type", "application/json")
+            .header("Authorization", "Bearer " + cfToken)
+            .POST(HttpRequest.BodyPublishers.ofString(
+                mapper.writeValueAsString(body))).build();
+
+        var res = http.send(req, HttpResponse.BodyHandlers.ofString());
+
+        if (res.statusCode() == 429) quota.cloudflareCooldown();
+
+        if (res.statusCode() / 100 != 2)
+            throw new IllegalStateException("Cloudflare HTTP " + res.statusCode());
+
+        JsonNode n = mapper.readTree(res.body());
+
+        double neurons = n.path("usage").path("neurons").asDouble(-1);
+        if (neurons >= 0) quota.settleCloudflare(reservation, neurons);
+
+        String text = n.path("choices").path(0)
+            .path("message").path("content").asText("");
+
+        if (text.isBlank())
+            throw new IllegalStateException("Empty Cloudflare response");
+
+        return text.trim();
+    }
+
 }
