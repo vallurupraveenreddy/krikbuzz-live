@@ -6,25 +6,34 @@ import { useToast } from '../context/ToastContext'
 
 const BUCKETS = ['0-5', '6-10', '11+']
 
-export default function Predictions({ state, tick }) {
+export default function Predictions({ state, tick, stale }) {
   const { user } = useAuth()
   const toast = useToast()
   const [mine, setMine] = useState([])
   const [busy, setBusy] = useState(false)
   const load = useCallback(async () => {
-    if (!user) return
+    if (user?.role !== 'FAN') return
     try { setMine((await api.get('/api/matches/demo/predictions/mine')).data) } catch { /* ignore */ }
   }, [user])
   useEffect(() => { load() }, [load, tick])
 
   if (!user) return <p className="text-white/70">Please <Link className="text-pitch underline" to="/login">log in</Link> to predict.</p>
+  if (user.role !== 'FAN')
+    return <p className="text-white/70">Predictions are available to fan accounts.</p>
+
+  if (!state)
+    return <p role="status">Loading prediction information...</p>
+
+  if (stale)
+    return <p role="status" className="text-white/70">Predictions will be available when live scores reconnect.</p>
+
   const over = state?.upcomingOver
   const current = mine.find((p) => state && p.inningsNo === state.inningsNo && p.overNo === over)
   const open = state?.predictionOpen
 
   const submit = async (bucket) => {
     setBusy(true)
-    try { await api.post('/api/matches/demo/predictions', { inningsNo: state.inningsNo, overNo: over, bucket }); toast('Prediction locked in!', 'success'); load() }
+    try { await api.post('/api/matches/demo/predictions', { inningsNo: state.inningsNo, overNo: over, bucket }); toast('Prediction locked in!', 'success'); await load() }
     catch (e) { toast(errMsg(e), 'error') }
     setBusy(false)
   }
