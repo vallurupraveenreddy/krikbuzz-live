@@ -5,7 +5,7 @@ React (Vercel) --REST--> Spring Boot A --+--> MySQL (source of truth)
      |                                    |
      +--native WS (wss)--> A or B --------+--> Redis (Pub/Sub, rate limit, denylist, leader lock)
                               |
-                              +--> Gemini/Groq (async, never in the ball path)
+                              +--> Cloudflare Workers AI / Groq (async, never in the ball path)
 ```
 
 ## Ball pipeline
@@ -32,9 +32,9 @@ commits before the over's first ball or is rejected with 423. `UNIQUE(user, matc
 Scoring (`PredictionScorer`): same bucket 10, adjacent 3, else 0; run when an over completes (or the innings ends mid-over).
 
 ## AI
-- Commentary: ball data only, 2 attempts, fallback text always present.
+- Commentary: ball data only, asynchronous validated AI sentences, fallback text always present.
 - Ask the Match: keyword router -> facts from `StatsService` (SQL-derived) -> no facts = refusal without calling AI; AI only rephrases; question is wrapped as untrusted input.
-- Moderation: local blocklist, then AI classifier (3s timeout). AI failure: message passes if blocklist is clean (fail-open, documented trade-off). Blocked = HTTP 422.
+- Moderation: local blocklist, then AI classifier (3s timeout). Configured AI failure: reject temporarily with HTTP 503 (fail-closed). Blocked = HTTP 422.
 - Summary: three highlights computed from balls; AI may only reword them (must return exactly 3 lines, else computed text is kept).
 
 ## Security
@@ -43,5 +43,30 @@ signup ignores any `role` field; user id always from the token; chat sanitised (
 
 ## Trade-offs / what breaks first at 100k clients
 One WS node holds ~10-50k connections at best, so run many nodes behind a WS-aware load balancer. First bottlenecks: (1) per-ball REST `/state` refetch by every client
-(push state in the WS event or cache it in Redis), (2) the replay query for very long offline gaps (cap + snapshot), (3) Redis single channel fan-in (shard by match),
+(push state in the WS event or cache it in Redis), (2) the replay query for very long offline gaps (indexed queries and batched replay), (3) Redis single channel fan-in (shard by match),
 (4) match-row lock contention if many matches share one DB.
+
+
+## Data model
+
+- Users: identity, password hash and FAN or ADMIN role.
+- Matches: teams, innings, current state and last sequence.
+- Balls: persistent sequenced deliveries and scoring data.
+- Predictions: user, match, innings, over, bucket and points.
+- Chat messages: match, author, message and timestamp.
+- Innings summaries: three match-grounded highlights.
+- Push subscriptions and deliveries: wicket notification tracking.
+
+## AI reliability
+
+Cloudflare Workers AI handles commentary.
+Groq handles interactive AI requests with Cloudflare fallback.
+Redis coordinates provider quotas across instances.
+Only validated answers derived from match facts are accepted.
+
+## Deployment verification
+
+The public deployment currently runs one backend instance.
+Two-instance Redis scaling was tested locally.
+Public testing achieved 50 concurrent clients, 950 deliveries,
+zero sequence gaps and a maximum latency of 529 ms.

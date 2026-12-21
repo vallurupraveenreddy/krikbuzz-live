@@ -26,13 +26,13 @@
 ## Technology Stack
 
 React, Vite, Java 17, Spring Boot, MySQL, Redis,
-WebSockets, JWT, Groq AI, Docker, Railway and Vercel.
+WebSockets, JWT, Groq and Cloudflare Workers AI, Docker, Railway and Vercel.
 
 ## Verified Test Results
 
 | Test | Result |
 |---|---|
-| Backend automated tests | 72 passed |
+| Backend automated tests | 81 passed |
 | Frontend automated tests | 3 passed |
 | Distributed authentication | 10 passed |
 | Prediction runtime tests | 18 passed |
@@ -52,6 +52,22 @@ WebSockets, JWT, Groq AI, Docker, Railway and Vercel.
 Distributed and load-test results were measured locally
 using two backend instances.
 
+## Public deployment test results
+
+| Test | Result |
+|---|---|
+| Concurrent WebSocket clients | 50/50 |
+| Ball deliveries | 950 |
+| Average latency | 160.90 ms |
+| Maximum latency | 529 ms |
+| Missing or duplicate balls | 0 |
+| Replayed messages | 125 |
+| Live AI commentary | 14/14 |
+| AI innings summary | Verified |
+| History continuity | 1100 records |
+| Offline scorecard | Verified |
+
+
 ## Limitations
 
 The match uses simulated cricket data rather than a live
@@ -63,7 +79,7 @@ fallback maintains match functionality during rate limits.
 The current cloud deployment uses trial resources.
 Availability beyond the trial is not guaranteed.
 
-Voice, offline PWA and actual browser notification display
+Voice recognition and actual browser notification display
 require final browser-level verification.
 
 ## Architecture

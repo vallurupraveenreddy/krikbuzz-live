@@ -1,26 +1,25 @@
 # KrikBuzz Live: real-time cricket match centre with AI
 
-Java 17 / Spring Boot 3 backend, React + Vite + Tailwind frontend, MySQL, Redis, Gemini/Groq.
+Java 17 / Spring Boot 3 backend, React + Vite + Tailwind frontend, MySQL, Redis, Groq and Cloudflare Workers AI.
 An always-on demo match (`demo`) is simulated by the backend, so the app is live without any browser open.
 
-## Honest status (read this first)
+## Verified results
 
-This project was generated in a sandbox that had **no access to Maven Central**, so the Spring backend was
-**never compiled or run there**. What was actually verified:
-
-| Area | Verified how |
+| Test | Result |
 |---|---|
-| Scoring engine, strike rotation, legal balls, over/innings end | 8 unit tests, compiled with javac and run: **pass** |
-| Prediction bucket scoring (10 / 3 / 0) | unit test: **pass** |
-| Race-safe replay + buffer + duplicate removal (`ClientSession`) | unit test: **pass** |
-| Spring backend syntax | javac syntax-only pass: no parse errors. **Full compile NOT done** |
-| Spring integration tests (`ApiContractIntegrationTest`) | written, **not run** |
-| Frontend | `npm run build` OK, 3 Vitest tests pass. **Not run against a live backend** |
-| 50-client load test (`loadtest/ws-load-test.mjs`) | written, **not run** |
-| Redis Pub/Sub with two instances | implemented, **not run** |
-| AI (Gemini/Groq) | implemented, **not run** (needs your key). Fallbacks cover no-key mode |
+| Backend automated tests | 81 passed |
+| Frontend automated tests | 3 passed |
+| Frontend dependency audit | 0 vulnerabilities |
+| Public WebSocket clients | 50/50 |
+| Public deliveries | 950 |
+| Average public latency | 160.90 ms |
+| Maximum public latency | 529 ms |
+| Missing or duplicate balls | 0 |
+| Replayed messages | 125 |
+| Live AI commentary | 14/14 |
+| Two-instance Redis scaling | Passed locally |
 
-**Expect to fix a few compile errors on the first `mvn test`.** Send them to me and I will fix them.
+See SUBMISSION.md for detailed test results.
 
 ## Feature status
 
@@ -37,11 +36,12 @@ This project was generated in a sandbox that had **no access to Maven Central**,
 | G2 AI innings summary (3 highlights) | Implemented |
 | Bonus: Offline PWA (manifest, service worker, cached last scorecard, offline banner) | Implemented |
 | Bonus: Voice Ask the Match (Web Speech + typed fallback + read aloud) | Implemented |
-| Bonus: Push notifications on wicket | **NOT implemented** (needs web-push + VAPID; do not claim it) |
+| Bonus: Push notifications on wicket | Implemented with VAPID; browser delivery verification pending |
+| M7 Responsive UI, error states and accessibility | Implemented |
 
 ### Known simplifications (deliberate)
 - `prediction_scores` is merged into `predictions` (points, actual_runs, scored_at columns).
-- No separate `innings`, `players` or `push_subscriptions` tables; players are names stored on each ball.
+- No separate `innings`, `players` tables; players are names stored on each ball.
 - Matches page lists only the demo match; history shows per-innings summaries.
 - The frontend refetches `/state` after each ball. Fine for 50 clients, a cache or pushing state over WS is the next step at scale.
 
@@ -73,8 +73,23 @@ Extras: `/state`, `/stats`, `/summaries`, `/predictions/mine`, `/api/users/me`, 
   `CORS_ORIGINS` must contain your Vercel URL. **Use an always-on plan**: free tiers sleep and stop the simulator.
 - **MySQL**: Railway/Aiven/PlanetScale-compatible MySQL. **Redis**: Upstash (`rediss://`).
 
+## AI configuration
+
+Cloudflare Workers AI is preferred for ball commentary.
+Groq handles interactive AI requests with Cloudflare fallback.
+Configure CF_ACCOUNT_ID, CF_API_TOKEN and CF_MODEL privately.
+Redis tracks shared AI quota usage.
+
+AI responses use validated match facts.
+Deterministic fallback keeps the live feed responsive.
+
 ## AI usage log
-Generated with Claude (Anthropic) from the project brief; architecture, code and tests reviewed by the author. Fill in your own edits here.
+
+Claude assisted with the initial project scaffold.
+ChatGPT assisted with debugging, security, contract tests,
+WebSocket recovery, AI grounding, push notifications,
+mobile accessibility and documentation.
+The author executed tests and configured deployments.
 
 ## Hosted Demo
 
