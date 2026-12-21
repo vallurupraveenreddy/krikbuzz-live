@@ -1,3 +1,4 @@
+import WicketAlerts from './WicketAlerts'
 import { useState, useRef } from 'react'
 import { Mic, Send, Volume2 } from 'lucide-react'
 import api, { errMsg } from '../services/api'
@@ -32,6 +33,7 @@ export default function AskMatch() {
   }
   return (
     <div className="space-y-3">
+      <WicketAlerts />
       <form onSubmit={(e) => { e.preventDefault(); ask(q) }} className="flex gap-2">
         <input className="input" value={q} onChange={(e) => setQ(e.target.value)} maxLength={300} placeholder="Who is the top scorer?" aria-label="Question about the match" />
         <button type="button" onClick={listen} className={`btn-ghost ${listening ? 'bg-red-500/30' : ''}`} aria-label="Ask by voice"><Mic size={18} /></button>

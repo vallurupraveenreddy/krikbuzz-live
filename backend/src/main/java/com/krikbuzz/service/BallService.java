@@ -24,11 +24,12 @@ public class BallService {
     private final EventBus bus;
     private final CommentaryService commentaryService;
     private final ObjectMapper mapper;
+    private final WicketPushService wicketPush;
 
     public BallService(MatchRepository matches, BallRepository balls, CommentaryRepository commentaries,
-                       EventBus bus, CommentaryService commentaryService, ObjectMapper mapper) {
+                       EventBus bus, CommentaryService commentaryService, ObjectMapper mapper, WicketPushService wicketPush) {
         this.matches = matches; this.balls = balls; this.commentaries = commentaries;
-        this.bus = bus; this.commentaryService = commentaryService; this.mapper = mapper;
+        this.bus = bus; this.commentaryService = commentaryService; this.mapper = mapper; this.wicketPush = wicketPush;
     }
 
     /**
@@ -55,6 +56,7 @@ public class BallService {
         BallDto dto = toDto(b, text);
         bus.afterCommit(() -> {
             bus.publish(dto);                          // 1. broadcast immediately with fallback text
+            wicketPush.notifyWicket(dto);
             commentaryService.enhance(dto, b.getId()); // 2. AI commentary later, asynchronously
         });
         return dto;
