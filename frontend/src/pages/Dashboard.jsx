@@ -1,3 +1,4 @@
+import WicketAlerts from '../components/WicketAlerts'
 import { useEffect, useState, useRef } from 'react'
 import api from '../services/api'
 import { useMatchSocket } from '../websocket/useMatchSocket'
@@ -45,6 +46,7 @@ export default function Dashboard() {
       <div className="grid gap-4 lg:grid-cols-3 lg:items-start">
         <div className="min-w-0 lg:col-span-2 lg:col-start-1 lg:row-start-1">
           <Scoreboard s={state} stale={stale || !online} />
+          <WicketAlerts />
         </div>
         <aside className="card h-fit min-w-0 lg:col-start-3 lg:row-start-1 lg:row-span-2" aria-label="Fan zone">
           <div className="mb-3 grid grid-cols-2 gap-1 sm:grid-cols-4"
